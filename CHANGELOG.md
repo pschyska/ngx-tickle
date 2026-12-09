@@ -2,6 +2,8 @@
 
 ## [unreleased]
 
+## [0.3.1]
+
 ### Fixed
 - `request.spawn`: the future of a task that is still suspended when its request is torn down
   is now dropped by the request pool's cleanup. It used to be dropped later, from the run
@@ -86,7 +88,8 @@
 
 - Initial public release of spawn(), Scheduler and eventfd notify implementation
 
-[unreleased]: https://github.com/pschyska/ngx-tickle/compare/0.3.0...HEAD
+[unreleased]: https://github.com/pschyska/ngx-tickle/compare/0.3.1...HEAD
+[0.3.1]: https://github.com/pschyska/ngx-tickle/compare/0.3.0...0.3.1
 [0.3.0]: https://github.com/pschyska/ngx-tickle/compare/0.2.5...0.3.0
 [0.2.5]: https://github.com/pschyska/ngx-tickle/compare/0.2.4...0.2.5
 [0.2.4]: https://github.com/pschyska/ngx-tickle/compare/0.2.3...0.2.4
