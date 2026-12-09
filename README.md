@@ -7,7 +7,7 @@ Thread-safe async executor and event-loop wakeup for nginx modules
 
 ## Synopsis
 
-```rust
+```rust,no_run
 use async_compat::CompatExt;
 use ngx_tickle::prelude::*;
 
