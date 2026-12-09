@@ -46,11 +46,13 @@ jobs:
 
       - name: Check README.md
         run: |
+          . build.env
           cargo xtask readme
           git diff --exit-code README.md
         shell: &shell "nix develop --impure -c bash -e {0}"
       - name: Check cargo doc
         run: |
+          . build.env
           cargo doc --features ngx/vendored --workspace
         shell: *shell
       - name: Check benchmark_report.md

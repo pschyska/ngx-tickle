@@ -84,17 +84,18 @@
               platforms = [ "x86_64-linux" ];
             };
           };
-          pythonPackages =  ps: with ps; [
-                  jupyter
-                  ipykernel
-                  nbclient
-                  nbformat
-                  pandas
-                  tabulate
-                  polars
-                  altair
-                  vl-convert-python
-                ];
+          pythonPackages =
+            ps: with ps; [
+              jupyter
+              ipykernel
+              nbclient
+              nbformat
+              pandas
+              tabulate
+              polars
+              altair
+              vl-convert-python
+            ];
           python = pkgs.python3.withPackages pythonPackages;
           quarto = (
             pkgs.quarto.override {

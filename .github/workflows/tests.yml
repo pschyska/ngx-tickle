@@ -46,11 +46,13 @@ jobs:
 
       - name: Clippy
         run: |
+          . build.env
           cargo clippy --features ngx/vendored --workspace
         shell: &shell "nix develop --impure -c bash -e {0}"
 
       - name: Tests
         run: |
+          . build.env
           cargo test
           git diff --exit-code README.md
         shell: *shell
