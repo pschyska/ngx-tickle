@@ -94,6 +94,7 @@
 //! [`compat` example]: https://github.com/pschyska/ngx-tickle/blob/main/examples/compat.rs
 //! [`yielding` example]: https://github.com/pschyska/ngx-tickle/blob/main/examples/yielding.rs
 
+mod anchor;
 mod finalize;
 pub use finalize::finalize_request;
 mod notify;

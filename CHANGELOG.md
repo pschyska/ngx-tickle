@@ -2,6 +2,13 @@
 
 ## [unreleased]
 
+### Fixed
+- `request.spawn`: the future of a task that is still suspended when its request is torn down
+  is now dropped by the request pool's cleanup. It used to be dropped later, from the run
+  queue, after the pool was freed; a future that owned a pool-backed value (e.g. a collection
+  using the pool as its allocator) then touched freed memory in `Drop`. The same applies to
+  `RequestTask::cancel`, which now drops the future before it returns.
+
 ## [0.3.0]
 
 ### Changed

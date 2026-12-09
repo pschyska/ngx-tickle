@@ -15,6 +15,7 @@ use ngx::http::Request;
 use ngx::log::ngx_cycle_log;
 use ngx::{ngx_log_debug, ngx_log_error};
 
+use crate::anchor::{Anchored, Slot};
 use crate::notify::*;
 
 static BATCH_SIZE: AtomicU32 = AtomicU32::new(8);
@@ -138,7 +139,8 @@ impl Display for AllocationFailed {
 impl Error for AllocationFailed {}
 
 /// Spawn a request-bound task. The task is anchored in the request pool and is
-/// cancelled (its future dropped) when the request is torn down.
+/// cancelled when the request is torn down: its future is dropped by the pool's cleanup,
+/// while the request and everything else in the pool is still valid.
 ///
 /// Returns a `&mut RequestTask` handle that, while alive, holds the borrow of the
 /// request — so you can't touch the request directly until the handle goes out of
@@ -176,9 +178,14 @@ impl Error for AllocationFailed {}
 ///
 /// # Notes
 ///
-/// Pool cleanups run LIFO. If your future captures owned values whose `Drop`
-/// touches other pool-allocated state, ordering may matter. Capturing references
-/// into the pool, or types with trivial `Drop`, is always fine.
+/// Pool cleanups run LIFO, so the future is dropped after everything that registered a
+/// cleanup later than the spawn, such as a value the task itself put into the pool with
+/// `Pool::allocate`. A `Drop` of something the future owns must not reach into those.
+/// References into the pool, and collections that use the pool as their allocator, are fine.
+///
+/// Do not tear the request down from inside its own task (a direct
+/// `ngx_http_finalize_request` that frees the request): the future is then dropped only
+/// once its poll returns, after the pool is gone. Use [`finalize_request`](crate::finalize_request).
 pub trait RequestSpawn {
     /// Spawn a request-bound task. See the [trait docs](RequestSpawn) for usage
     /// patterns and lifetime semantics.
@@ -197,16 +204,27 @@ impl RequestSpawn for Request {
             "tickle: spawning new request-bound task"
         );
         let pool = self.pool();
-        let fut = f(self);
-        let (runnable, task) = unsafe { async_task::spawn_unchecked(fut, schedule) };
-        // Anchor the Task in the request pool: pool cleanup runs `drop_in_place`
-        // on `ngx_destroy_pool`, dropping the task and cancelling the runnable.
-        let slot = pool.allocate(RequestTask { task: Some(task) });
+        // The future lives in the pool, not in the task: pool cleanup drops it while the request
+        // is still there. See `anchor`.
+        // SAFETY: whatever the future borrows of the request lives in the pool the slot is in.
+        let slot = pool.allocate(unsafe { Slot::new(f(self)) });
         if slot.is_null() {
             return Err(AllocationFailed);
         }
+        // SAFETY: the handle is allocated after the slot, so its cleanup runs first and closes
+        // the task before the slot is dropped.
+        let (runnable, task) =
+            unsafe { async_task::spawn_unchecked(Anchored::new(slot), schedule) };
+        let handle = pool.allocate(RequestTask {
+            task: Some(task),
+            slot,
+        });
+        if handle.is_null() {
+            unsafe { (*slot).cancel() };
+            return Err(AllocationFailed);
+        }
         runnable.schedule();
-        Ok(unsafe { &mut *slot })
+        Ok(unsafe { &mut *handle })
     }
 }
 
@@ -225,6 +243,7 @@ pub struct RequestTask<T> {
     // (`Task::cancel` consumes self) without leaving the field in a moved-out
     // state that would be double-dropped. Niche-optimized: same size as `Task<T>`.
     task: Option<Task<T>>,
+    slot: *mut Slot<T>,
 }
 
 // `async_task::Task` is a small handle (a `NonNull` plus phantoms), not a state
@@ -241,7 +260,11 @@ impl<T> RequestTask<T> {
     /// cancellation took effect. After this returns, awaiting the handle panics.
     pub async fn cancel(&mut self) -> Option<T> {
         match self.task.take() {
-            Some(t) => t.cancel().await,
+            Some(t) => {
+                // SAFETY: the slot is in the same pool as this handle
+                unsafe { (*self.slot).cancel() };
+                t.cancel().await
+            }
             None => None,
         }
     }
