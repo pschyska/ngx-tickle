@@ -126,6 +126,10 @@
             ];
             env = [
               {
+                name = "LIBCLANG_PATH";
+                value = "${lib.getLib libclang}/lib";
+              }
+              {
                 name = "PKG_CONFIG_PATH";
                 prefix = "$DEVSHELL_DIR/share/pkgconfig";
               }

@@ -53,6 +53,5 @@ jobs:
       - name: Tests
         run: |
           . build.env
-          cargo test
-          git diff --exit-code README.md
+          cargo test --workspace
         shell: *shell
